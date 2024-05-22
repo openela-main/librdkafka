@@ -1,6 +1,6 @@
 Name:		librdkafka
-Version:	0.11.4
-Release:	3%{?dist}
+Version:	1.6.1
+Release:	1%{?dist}
 Summary:	The Apache Kafka C library
 
 Group:		Development/Libraries
@@ -11,12 +11,13 @@ Source0:	https://github.com/edenhill/librdkafka/archive/v%{version}.tar.gz#/%{na
 BuildRequires:	gcc
 BuildRequires:	gcc-c++
 BuildRequires:	python3
-BuildRequires:  openssl-devel
-BuildRequires:  cyrus-sasl-devel
-BuildRequires:  lz4-devel
+BuildRequires:	libzstd-devel
+BuildRequires:	lz4-devel
+BuildRequires:	openssl-devel
+BuildRequires:	cyrus-sasl-devel
+BuildRequires:	zlib-devel
 
-Patch1: librdkafka-python3.patch
-Patch2: rsyslog-0.11.4-rhbz1842817-crypto-compliance.patch
+Patch1: rsyslog-1.6.1-rhbz1842817-crypto-compliance.patch
 
 %description
 Librdkafka is a C/C++ library implementation of the Apache Kafka protocol,
@@ -39,12 +40,15 @@ using librdkafka.
 %prep
 %setup -q
 
-%patch1 -p1 -b .python3
-%patch2 -p1 -b .crypto-compliance
+%patch -P 1 -p1
 
 %build
-%configure --enable-lz4 \
+%configure --enable-zlib \
+           --enable-zstd \
+           --enable-lz4 \
+           --enable-lz4-ext \
            --enable-ssl \
+           --enable-gssapi \
            --enable-sasl
 
 %make_build
@@ -56,14 +60,13 @@ make check
 %make_install
 find %{buildroot} -name '*.a' -delete -print
 
-%post	-p /sbin/ldconfig
-%postun	-p /sbin/ldconfig
+%ldconfig_scriptlets
 
 %files
 %{_libdir}/librdkafka.so.*
 %{_libdir}/librdkafka++.so.*
-%doc README.md CONFIGURATION.md INTRODUCTION.md
-%license LICENSE LICENSE.pycrc LICENSE.snappy
+%doc README.md CONFIGURATION.md INTRODUCTION.md STATISTICS.md CHANGELOG.md LICENSE LICENSES.txt
+%license LICENSE LICENSE.pycrc LICENSE.snappy LICENSES.txt
 
 %files devel
 %dir %{_includedir}/librdkafka
@@ -75,8 +78,13 @@ find %{buildroot} -name '*.a' -delete -print
 %{_libdir}/pkgconfig/rdkafka-static.pc
 %{_libdir}/pkgconfig/rdkafka++-static.pc
 
-
 %changelog
+* Tue Nov 14 2023 Attila Lakatos <alakatos@redhat.com> - 1.6.1-1
+- Rebase to 1.6.1
+  resolves: RHEL-12892
+- Fix warnings reported by rpmlint
+- Enable support for zlib/zstd compression and GSSAPI
+
 * Mon Nov 01 2021 Attila Lakatos <alakatos@redhat.com> - 0.11.4-3
 - Set SSL_CTX_set_cipher_list to use system-wide crypto policies
   resolves: rhbz#1842817
@@ -91,7 +99,7 @@ find %{buildroot} -name '*.a' -delete -print
 * Fri Aug 10 2018 Jiri Vymazal <jvymazal@redhat.com> - 0.11.5-1
 - rebase to v0.11.5
   resolves: rhbz#1614697
-- removed explicit %attr on symlinks
+- removed explicit attr macro on symlinks
 
 * Thu Jun 28 2018 Radovan Sroka <rsroka@redhat.com> - 0.11.0-2
 - switch from python2 to python3
